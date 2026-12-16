@@ -4,7 +4,7 @@ name: refresh
 # release). Runs only in the template: a tenant created from it upgrades with `go tool tenantkit upgrade`.
 on:
   schedule:
-    - cron: "23 19 * * 3" # weekly, Wednesdays
+    - cron: "23 19 * * *" # daily: a kit release reaches the template within a day (or at once, on dispatch)
   workflow_dispatch:
 
 permissions:
