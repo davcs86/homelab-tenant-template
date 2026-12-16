@@ -10,5 +10,5 @@ A starting point for a service the homelab edge platform runs as a tenant, gener
    platform's schema.
 
 This template keeps `tenantkit.yaml`'s `kit` and the skills in `.agents/skills/` at the newest kit release through
-`.github/workflows/refresh.yml`, which runs only in the template itself. A generated tenant moves to a newer kit with
-`go tool tenantkit upgrade`.
+`.github/workflows/refresh.yml`, which runs daily, or on dispatch after a kit release, and only in the template
+itself. A generated tenant moves to a newer kit with `go tool tenantkit upgrade`.
