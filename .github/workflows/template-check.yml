@@ -1,0 +1,38 @@
+name: template-check
+
+# The check to require on the template's main: tenantkit.yaml names a kit release and .agents/skills is that
+# release's skills, as refresh.yml leaves them. Runs only in the template; a tenant deletes this file (AGENTS.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-gate:
+    name: CI Gate
+    if: github.repository == 'davcs86/homelab-tenant-template'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The skills are those of the kit release tenantkit.yaml names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT: davcs86/homelab-tenant-kit
+        run: |
+          v="$(sed -n 's/^kit: \(v[0-9][0-9.]*\)$/\1/p' tenantkit.yaml)"
+          [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tenantkit.yaml has no line kit: vX.Y.Z"; exit 1; }
+          tmp="$(mktemp -d)"
+          gh api "repos/$KIT/tarball/$v" >"$tmp/kit.tgz"
+          top="$(tar -tzf "$tmp/kit.tgz" | head -n 1 | cut -d/ -f1)"
+          tar -xzf "$tmp/kit.tgz" -C "$tmp" "$top/skills"
+          diff -r "$tmp/$top/skills" .agents/skills || { echo "::error::.agents/skills differs from tenant-kit $v's skills"; exit 1; }
