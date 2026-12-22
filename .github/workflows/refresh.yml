@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: refresh
@@ -17,12 +17,22 @@ jobs:
   refresh:
     if: github.repository == 'davcs86/homelab-tenant-template'
     runs-on: ubuntu-24.04
+    environment: refresh
     timeout-minutes: 10
     steps:
+      # main takes pull requests only (a ruleset); the owner's fine-grained token, Contents: write, is on its bypass list.
+      - name: The refresh environment holds REFRESH_TOKEN
+        env:
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: |
+          [ -n "$REFRESH_TOKEN" ] || { echo "::error::secret REFRESH_TOKEN is empty in the refresh environment (README)"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Take the newest kit release's version and skills
         env:
           GH_TOKEN: ${{ github.token }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
           KIT: davcs86/homelab-tenant-kit
         run: |
           v="$(gh api "repos/$KIT/git/matching-refs/tags/v" --jq '[.[].ref | ltrimstr("refs/tags/")
@@ -40,5 +50,5 @@ jobs:
           if git diff --cached --quiet; then echo "Already at tenant-kit $v."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Refresh to tenant-kit $v"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push "https://x-access-token:${REFRESH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
           echo "Refreshed to tenant-kit $v." >>"$GITHUB_STEP_SUMMARY"
